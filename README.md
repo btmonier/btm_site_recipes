@@ -25,7 +25,3 @@ Run the development server locally:
 ```bash
 ./gradlew jsBrowserDevelopmentRun
 ```
-
-## Adding Recipes
-
-Add new `.md` files to the `recipes_md/` directory following the existing format.

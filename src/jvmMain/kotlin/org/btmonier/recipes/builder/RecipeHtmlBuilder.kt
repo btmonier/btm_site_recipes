@@ -56,6 +56,16 @@ class RecipeHtmlBuilder {
             """.trimIndent())
         }
         
+        recipe.metadata.recipeYield?.let {
+            metadataItems.add("""
+            <div class="recipe-metadata-item">
+              <span class="material-icons">bakery_dining</span>
+              <span class="recipe-metadata-label">Yield:</span>
+              <span>${escapeHtml(it)}</span>
+            </div>
+            """.trimIndent())
+        }
+        
         recipe.metadata.prepTime?.let {
             metadataItems.add("""
             <div class="recipe-metadata-item">
@@ -92,6 +102,10 @@ class RecipeHtmlBuilder {
                 html.append("      $item\n")
             }
             html.append("    </div>\n")
+        }
+        
+        recipe.metadata.source?.let {
+            html.append("    <p class=\"recipe-source\"><span class=\"recipe-metadata-label\">Source: </span>${processInlineMarkdown(it)}</p>\n")
         }
         
         html.append("  </div>\n")
@@ -246,8 +260,9 @@ class RecipeHtmlBuilder {
         // Process links before bold/italic to avoid conflicts with brackets
         result = result.replace(Regex("\\[([^\\]]+)\\]\\(([^)]+)\\)")) { match ->
             val linkText = match.groupValues[1]
-            val url = match.groupValues[2]
-            "<a href=\"$url\" target=\"_blank\" rel=\"noopener noreferrer\">$linkText</a>"
+            // Encode _ and * so the bold/italic rules below don't match inside the tag
+            val url = match.groupValues[2].replace("_", "&#95;").replace("*", "&#42;")
+            "<a href=\"$url\" target=\"&#95;blank\" rel=\"noopener noreferrer\">$linkText</a>"
         }
         
         // Convert bold first: **text** or __text__ -> <strong>text</strong>

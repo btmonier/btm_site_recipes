@@ -593,6 +593,13 @@ a:hover {
     color: var(--md-sys-color-on-surface);
 }
 
+.recipe-source {
+    margin-bottom: 24px;
+    font: var(--md-sys-typescale-body-medium);
+    color: var(--md-sys-color-on-surface-variant);
+    overflow-wrap: anywhere;
+}
+
 .recipe-tags {
     display: flex;
     flex-wrap: wrap;

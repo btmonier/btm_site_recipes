@@ -54,16 +54,7 @@ object RecipeToJsonConverter {
             slugCounts[recipe.metadata.slug] = count + 1
             
             // Create new recipe with potentially modified slug
-            val updatedMetadata = CommonRecipeMetadata(
-                title = recipe.metadata.title,
-                slug = slug,
-                date = recipe.metadata.date,
-                tags = recipe.metadata.tags,
-                servings = recipe.metadata.servings,
-                prepTime = recipe.metadata.prepTime,
-                cookTime = recipe.metadata.cookTime,
-                latentTime = recipe.metadata.latentTime
-            )
+            val updatedMetadata = recipe.metadata.copy(slug = slug)
             
             result.add(CommonRecipe(updatedMetadata, recipe.content))
         }
@@ -104,7 +95,9 @@ object RecipeToJsonConverter {
             servings = recipe.metadata.servings,
             prepTime = recipe.metadata.prepTime,
             cookTime = recipe.metadata.cookTime,
-            latentTime = recipe.metadata.latentTime
+            latentTime = recipe.metadata.latentTime,
+            recipeYield = recipe.metadata.recipeYield,
+            source = recipe.metadata.source
         )
         
         val commonContent = CommonRecipeContent(
@@ -146,8 +139,13 @@ object RecipeToJsonConverter {
                 }
             }
         
+        // Sort by title: file walk order varies by operating system
+        val sortedRecipes = recipes.sortedWith(
+            compareBy(String.CASE_INSENSITIVE_ORDER) { it.metadata.title }
+        )
+        
         // Ensure unique slugs (add numeric suffixes to duplicates)
-        val uniqueRecipes = ensureUniqueSlugs(recipes)
+        val uniqueRecipes = ensureUniqueSlugs(sortedRecipes)
         
         // Convert to JSON
         val recipeList = RecipeList(uniqueRecipes)

@@ -30,6 +30,10 @@ fun createRecipePage(recipe: Recipe): HTMLElement {
                 metadataItems.add(Triple("restaurant", "Servings:", it.toString()))
             }
             
+            recipe.metadata.recipeYield?.let {
+                metadataItems.add(Triple("bakery_dining", "Yield:", it))
+            }
+            
             recipe.metadata.prepTime?.let {
                 metadataItems.add(Triple("schedule", "Prep time:", it))
             }
@@ -51,6 +55,13 @@ fun createRecipePage(recipe: Recipe): HTMLElement {
                             span { +item.third }
                         }
                     }
+                }
+            }
+            
+            recipe.metadata.source?.let { source ->
+                p("recipe-source") {
+                    span("recipe-metadata-label") { +"Source: " }
+                    span { unsafe { +processInlineMarkdown(source) } }
                 }
             }
         }

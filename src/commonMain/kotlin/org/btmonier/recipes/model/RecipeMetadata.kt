@@ -15,6 +15,11 @@ data class RecipeMetadata(
     @SerialName("cook_time")
     val cookTime: String? = null,
     @SerialName("latent_time")
-    val latentTime: String? = null
+    val latentTime: String? = null,
+    /** Free-text yield (e.g. "2 loaves"), for amounts that aren't a plain number of servings. */
+    @SerialName("yield")
+    val recipeYield: String? = null,
+    /** Where the recipe came from. Supports inline markdown, e.g. a link. */
+    val source: String? = null
 )
 
