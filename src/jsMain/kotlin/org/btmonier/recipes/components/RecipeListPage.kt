@@ -3,13 +3,17 @@ package org.btmonier.recipes.components
 import kotlinx.html.*
 import kotlinx.html.dom.create
 import kotlinx.browser.document
-import kotlinx.browser.window
 import org.btmonier.recipes.model.Recipe
 import org.btmonier.recipes.model.SiteConfig
+import org.btmonier.recipes.util.Category
+import org.btmonier.recipes.util.recipeCountLabel
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 
-fun createRecipeListPage(config: SiteConfig, recipes: List<Recipe>): HTMLElement {
+fun createRecipeListPage(config: SiteConfig, recipes: List<Recipe>, categories: List<Category>): HTMLElement {
+    // Includes the id so "entrees" matches "Entrées"
+    val categorySearchText = categories.associate { it.id to "${it.name} ${it.id}".lowercase() }
+    
     // Create container
     val container = document.create.div("recipe-list-container") {
         div("recipe-list-header") {
@@ -31,6 +35,32 @@ fun createRecipeListPage(config: SiteConfig, recipes: List<Recipe>): HTMLElement
             }
         }
         
+        // Categories to browse, shown until the user starts a search
+        if (categories.isNotEmpty()) {
+            nav("category-browse") {
+                id = "category-browse"
+                attributes["aria-labelledby"] = "category-browse-title"
+                h2("category-browse-title") {
+                    id = "category-browse-title"
+                    +"Browse by category"
+                }
+                div("category-grid") {
+                    categories.forEach { category ->
+                        a(href = category.href, classes = "category-tile") {
+                            span("material-icons") {
+                                attributes["aria-hidden"] = "true"
+                                +category.icon
+                            }
+                            span("category-tile-text") {
+                                span("category-tile-name") { +category.name }
+                                span("category-tile-count") { +recipeCountLabel(category.count) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
         // Results Container
         div("recipe-results-container") {
             id = "recipe-results-container"
@@ -41,9 +71,11 @@ fun createRecipeListPage(config: SiteConfig, recipes: List<Recipe>): HTMLElement
     // Setup search functionality - query elements from container
     val searchInput = container.querySelector("#recipe-search-input") as? HTMLInputElement
     val resultsContainer = container.querySelector("#recipe-results-container") as? HTMLElement
+    val categoryBrowse = container.querySelector("#category-browse") as? HTMLElement
     
     fun performSearch(query: String) {
         resultsContainer?.innerHTML = ""
+        categoryBrowse?.hidden = query.isNotBlank()
         
         val filteredRecipes = if (query.isBlank()) {
             emptyList()
@@ -53,7 +85,9 @@ fun createRecipeListPage(config: SiteConfig, recipes: List<Recipe>): HTMLElement
                 // Primary search: title from markdown file entry (case-insensitive)
                 recipe.metadata.title.lowercase().contains(searchLower) ||
                 // Also search in tags for additional matching
-                recipe.metadata.tags.any { tag -> tag.lowercase().contains(searchLower) }
+                recipe.metadata.tags.any { tag -> tag.lowercase().contains(searchLower) } ||
+                // And the category name, so e.g. "thai" finds everything in that category
+                categorySearchText[recipe.metadata.category]?.contains(searchLower) == true
             }
             results
         }
@@ -98,13 +132,6 @@ fun createRecipeListPage(config: SiteConfig, recipes: List<Recipe>): HTMLElement
                     
                     span("material-icons recipe-card-arrow") { +"arrow_forward" }
                 }
-                // Setup click handler for the card
-                card.addEventListener("click", { e ->
-                    e.preventDefault()
-                    val slug = card.getAttribute("data-slug") ?: return@addEventListener
-                    // Navigate to recipe - this will be handled by the main app
-                    window.location.hash = "#recipe-$slug"
-                })
                 resultsContainer?.appendChild(card)
             }
         }
@@ -122,7 +149,7 @@ fun createRecipeListPage(config: SiteConfig, recipes: List<Recipe>): HTMLElement
         performSearch(query)
     })
     
-    // Initial empty state - show nothing until user types
+    // Initial empty state - show categories until user types
     performSearch("")
     
     return container

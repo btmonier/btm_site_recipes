@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import org.btmonier.recipes.model.RecipeList
 import org.btmonier.recipes.parser.RecipeParser
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.Paths
 
 // Import commonMain models for serialization
@@ -86,7 +87,7 @@ object RecipeToJsonConverter {
     /**
      * Converts a jvmMain Recipe to a commonMain Recipe (for serialization)
      */
-    private fun convertToCommonRecipe(recipe: JvmRecipe): CommonRecipe {
+    private fun convertToCommonRecipe(recipe: JvmRecipe, category: String? = null): CommonRecipe {
         val commonMetadata = CommonRecipeMetadata(
             title = recipe.metadata.title,
             slug = recipe.metadata.slug,
@@ -97,7 +98,8 @@ object RecipeToJsonConverter {
             cookTime = recipe.metadata.cookTime,
             latentTime = recipe.metadata.latentTime,
             recipeYield = recipe.metadata.recipeYield,
-            source = recipe.metadata.source
+            source = recipe.metadata.source,
+            category = category
         )
         
         val commonContent = CommonRecipeContent(
@@ -110,9 +112,17 @@ object RecipeToJsonConverter {
     }
     
     /**
+     * Gets a recipe's category from its top-level folder, or null if it isn't in one
+     */
+    private fun categoryOf(inputPath: Path, filePath: Path): String? {
+        val relativePath = inputPath.relativize(filePath)
+        return if (relativePath.nameCount > 1) relativePath.getName(0).toString() else null
+    }
+    
+    /**
      * Converts all markdown recipe files in a directory to a single JSON file.
      * 
-     * @param inputDir Directory containing markdown recipe files (.md)
+     * @param inputDir Directory containing markdown recipe files (.md), grouped into one folder per category
      * @param outputFile Path to the output JSON file
      */
     fun convertRecipesToJson(inputDir: String, outputFile: String) {
@@ -130,7 +140,7 @@ object RecipeToJsonConverter {
                 try {
                     val markdown = Files.readString(filePath)
                     val jvmRecipe = parser.parseRecipe(markdown)
-                    val commonRecipe = convertToCommonRecipe(jvmRecipe)
+                    val commonRecipe = convertToCommonRecipe(jvmRecipe, categoryOf(inputPath, filePath))
                     recipes.add(commonRecipe)
                     println("Parsed: ${filePath.fileName} -> ${commonRecipe.metadata.title}")
                 } catch (e: Exception) {

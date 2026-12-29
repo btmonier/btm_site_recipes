@@ -3,15 +3,35 @@ package org.btmonier.recipes.components
 import kotlinx.html.*
 import kotlinx.html.dom.create
 import kotlinx.browser.document
-import kotlinx.browser.window
 import org.btmonier.recipes.model.Recipe
+import org.btmonier.recipes.util.Category
+import org.btmonier.recipes.util.recipeCountLabel
 import org.w3c.dom.HTMLElement
 
-fun createAllRecipesPage(recipes: List<Recipe>): HTMLElement {
-    val container = document.create.div("all-recipes-container") {
+/**
+ * Lists every recipe, or only those in [selected] when a category is chosen.
+ */
+fun createAllRecipesPage(
+    allRecipes: List<Recipe>,
+    categories: List<Category>,
+    selected: Category? = null
+): HTMLElement {
+    val recipes = if (selected == null) allRecipes else allRecipes.filter { it.metadata.category == selected.id }
+    
+    return document.create.div("all-recipes-container") {
         div("all-recipes-header") {
-            h1("all-recipes-title") { +"All Recipes" }
-            p("all-recipes-count") { +"${recipes.size} recipes" }
+            h1("all-recipes-title") { +(selected?.name ?: "All Recipes") }
+            p("all-recipes-count") { +recipeCountLabel(recipes.size) }
+        }
+        
+        if (categories.isNotEmpty()) {
+            nav("category-filter") {
+                attributes["aria-label"] = "Recipe categories"
+                categoryChip("#all-recipes", "All", allRecipes.size, selected == null)
+                categories.forEach { category ->
+                    categoryChip(category.href, category.name, category.count, category == selected)
+                }
+            }
         }
         
         div("all-recipes-grid") {
@@ -53,24 +73,12 @@ fun createAllRecipesPage(recipes: List<Recipe>): HTMLElement {
             }
         }
     }
-    
-    // Setup click handlers for recipe cards
-    container.querySelectorAll(".recipe-card").asList().forEach { card ->
-        card.addEventListener("click", { e ->
-            e.preventDefault()
-            val slug = card.getAttribute("data-slug") ?: return@addEventListener
-            window.location.hash = "#recipe-$slug"
-        })
-    }
-    
-    return container
 }
 
-// Extension function to convert NodeList to List
-private fun org.w3c.dom.NodeList.asList(): List<org.w3c.dom.Element> {
-    val list = mutableListOf<org.w3c.dom.Element>()
-    for (i in 0 until this.length) {
-        this.item(i)?.let { list.add(it as org.w3c.dom.Element) }
+private fun FlowContent.categoryChip(href: String, name: String, count: Int, isSelected: Boolean) {
+    a(href = href, classes = if (isSelected) "category-chip selected" else "category-chip") {
+        if (isSelected) attributes["aria-current"] = "page"
+        +name
+        span("category-chip-count") { +count.toString() }
     }
-    return list
 }

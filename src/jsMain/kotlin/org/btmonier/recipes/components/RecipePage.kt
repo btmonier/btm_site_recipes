@@ -6,10 +6,11 @@ import kotlinx.browser.document
 import kotlinx.browser.window
 import org.btmonier.recipes.model.ListItem
 import org.btmonier.recipes.model.Recipe
+import org.btmonier.recipes.util.Category
 import org.btmonier.recipes.util.processInlineMarkdown
 import org.w3c.dom.HTMLElement
 
-fun createRecipePage(recipe: Recipe): HTMLElement {
+fun createRecipePage(recipe: Recipe, category: Category? = null): HTMLElement {
     val container = document.create.div("recipe-container") {
         // Go Back to Search Button
         div("recipe-back-button-container") {
@@ -21,6 +22,15 @@ fun createRecipePage(recipe: Recipe): HTMLElement {
         
         // Recipe Header
         div("recipe-header") {
+            category?.let {
+                a(href = it.href, classes = "recipe-category-link") {
+                    span("material-icons") {
+                        attributes["aria-hidden"] = "true"
+                        +it.icon
+                    }
+                    +it.name
+                }
+            }
             h1("recipe-title") { +recipe.metadata.title }
             
             // Metadata

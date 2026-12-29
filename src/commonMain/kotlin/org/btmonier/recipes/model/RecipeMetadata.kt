@@ -20,6 +20,8 @@ data class RecipeMetadata(
     @SerialName("yield")
     val recipeYield: String? = null,
     /** Where the recipe came from. Supports inline markdown, e.g. a link. */
-    val source: String? = null
+    val source: String? = null,
+    /** Id of the category, taken from the recipe's folder in `recipes_md` (e.g. "muffins_scones"). */
+    val category: String? = null
 )
 

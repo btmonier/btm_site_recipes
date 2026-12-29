@@ -2,6 +2,22 @@
   "name": "Recipe Collection",
   "title": "Delicious Recipes for Every Occasion",
   "subtitle": "A curated collection of tried and tested recipes",
-  "description": "Explore our collection of delicious recipes ranging from quick weekday meals to elaborate weekend dishes."
+  "description": "Explore our collection of delicious recipes ranging from quick weekday meals to elaborate weekend dishes.",
+  "categories": {
+    "bars": { "icon": "grid_view" },
+    "breads": { "icon": "bakery_dining" },
+    "breakfast": { "icon": "egg_alt" },
+    "cakes": { "icon": "cake" },
+    "cookies": { "icon": "cookie" },
+    "desserts": { "icon": "icecream" },
+    "drinks": { "icon": "local_cafe" },
+    "entrees": { "name": "Entrées", "icon": "dinner_dining" },
+    "indigenous": { "icon": "grass" },
+    "muffins_scones": { "name": "Muffins & Scones", "icon": "breakfast_dining" },
+    "pies": { "icon": "pie_chart" },
+    "pizza": { "icon": "local_pizza" },
+    "snacks": { "icon": "tapas" },
+    "thai": { "icon": "ramen_dining" }
+  }
 }
 

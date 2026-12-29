@@ -9,6 +9,8 @@ import kotlinx.html.dom.append
 import kotlinx.html.dom.create
 import org.btmonier.recipes.components.*
 import org.btmonier.recipes.model.*
+import org.btmonier.recipes.util.Category
+import org.btmonier.recipes.util.buildCategories
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 
@@ -18,6 +20,8 @@ private var currentPage = "recipes"
 private var siteConfig: SiteConfig? = null
 private var recipesData: List<Recipe>? = null
 private var currentRecipe: Recipe? = null
+private var currentCategory: Category? = null
+private var categories: List<Category> = emptyList()
 
 fun main() {
     console.log("Recipe app: main() called")
@@ -54,53 +58,51 @@ private fun initializeApp() {
             recipesData = ContentLoader.loadRecipes()
             console.log("Recipe app: Loaded ${recipesData?.size ?: 0} recipes")
             
+            categories = buildCategories(recipesData!!, siteConfig!!)
+            
             // Get initial page from hash
-            val hash = window.location.hash.removePrefix("#")
-            when {
-                hash.startsWith("recipe-") -> {
-                    val slug = hash.removePrefix("recipe-")
-                    val recipe = recipesData!!.find { it.metadata.slug == slug }
-                    if (recipe != null) {
-                        currentRecipe = recipe
-                        currentPage = "recipe"
-                    } else {
-                        currentPage = "recipes"
-                    }
-                }
-                hash.isNotEmpty() -> currentPage = hash
-                else -> currentPage = "recipes"
-            }
+            resolveRoute()
             
             // Render the application
             renderApp()
             
-            // Setup navigation listeners
-            window.onhashchange = { 
-                val newHash = window.location.hash.removePrefix("#")
-                when {
-                    newHash.startsWith("recipe-") -> {
-                        val slug = newHash.removePrefix("recipe-")
-                        val recipe = recipesData?.find { it.metadata.slug == slug }
-                        if (recipe != null) {
-                            currentRecipe = recipe
-                            currentPage = "recipe"
-                            renderPage()
-                        } else {
-                            navigateToPage("recipes")
-                        }
-                    }
-                    newHash.isNotEmpty() && newHash != currentPage -> {
-                        currentPage = newHash
-                        renderPage()
-                        updateActiveNavItems()
-                    }
-                }
+            // Links are plain "#..." anchors, so this handles both clicks and back/forward
+            window.onhashchange = {
+                resolveRoute()
+                renderPage()
+                updateActiveNavItems()
+                window.scrollTo(0.0, 0.0)
             }
             
         } catch (e: Exception) {
             showError("Failed to load content: ${e.message}")
             console.error("Error loading content:", e)
         }
+    }
+}
+
+/**
+ * Sets the current page from the URL hash. Unknown recipes, categories and pages
+ * fall back to the front page.
+ */
+private fun resolveRoute() {
+    val hash = window.location.hash.removePrefix("#")
+    currentRecipe = null
+    currentCategory = null
+    currentPage = "recipes"
+    
+    when {
+        hash.startsWith("recipe-") -> {
+            val slug = hash.removePrefix("recipe-")
+            currentRecipe = recipesData?.find { it.metadata.slug == slug }
+            if (currentRecipe != null) currentPage = "recipe"
+        }
+        hash.startsWith("category-") -> {
+            val id = hash.removePrefix("category-")
+            currentCategory = categories.find { it.id == id }
+            if (currentCategory != null) currentPage = "all-recipes"
+        }
+        hash == "all-recipes" -> currentPage = "all-recipes"
     }
 }
 
@@ -182,8 +184,9 @@ private fun renderApp() {
     
     // Render current page
     renderPage()
+    updateActiveNavItems()
     
-    // Setup nav click handlers
+    // Setup logo click handler
     setupNavigation()
 }
 
@@ -210,7 +213,6 @@ private fun createNavBar(): HTMLElement {
         div("nav-bar-items") {
             a(href = "#all-recipes", classes = "nav-bar-item") {
                 attributes["data-page"] = "all-recipes"
-                if (currentPage == "all-recipes") classes = classes + " active"
                 span("material-icons") { +"menu_book" }
                 span("nav-bar-item-label") { +"All Recipes" }
             }
@@ -252,80 +254,43 @@ private fun renderPage() {
     // Update document title
     val pageTitle = when (currentPage) {
         "recipe" -> currentRecipe?.metadata?.title ?: "Recipe"
+        "all-recipes" -> currentCategory?.name ?: getPageTitle(currentPage)
         else -> getPageTitle(currentPage)
     }
     document.title = "$pageTitle - ${siteConfig?.name ?: "Recipes"}"
     
     val pageContent: HTMLElement = when (currentPage) {
-        "recipes" -> createRecipeListPage(siteConfig!!, recipesData!!)
-        "all-recipes" -> createAllRecipesPage(recipesData!!)
+        "recipes" -> createRecipeListPage(siteConfig!!, recipesData!!, categories)
+        "all-recipes" -> createAllRecipesPage(recipesData!!, categories, currentCategory)
         "recipe" -> {
             val recipe = currentRecipe ?: recipesData!!.first()
-            createRecipePage(recipe)
+            createRecipePage(recipe, categories.find { it.id == recipe.metadata.category })
         }
-        else -> createRecipeListPage(siteConfig!!, recipesData!!)
+        else -> createRecipeListPage(siteConfig!!, recipesData!!, categories)
     }
     
     container.appendChild(pageContent)
-    
-    // Setup recipe card click handlers if on list page
-    // Note: For search results, handlers are set up dynamically in RecipeListPage
-    if (currentPage == "recipes" || currentPage == "all-recipes") {
-        setupRecipeCardHandlers()
-    }
+    scrollToSelectedCategory(container)
+}
+
+/**
+ * Centers the selected category chip, since on small screens the chips are one scrollable row
+ */
+private fun scrollToSelectedCategory(container: Element) {
+    val filter = container.querySelector(".category-filter") as? HTMLElement ?: return
+    val chip = filter.querySelector(".category-chip.selected") as? HTMLElement ?: return
+    filter.scrollLeft = chip.offsetLeft - (filter.clientWidth - chip.offsetWidth) / 2.0
 }
 
 private fun setupNavigation() {
-    // Setup click handlers for nav items
-    document.querySelectorAll(".nav-bar-item").asList().forEach { element ->
-        element.addEventListener("click", { e ->
-            e.preventDefault()
-            val page = element.getAttribute("data-page") ?: "recipes"
-            navigateToPage(page)
-        })
-    }
-    
     // Logo click navigates to front page (no hash)
     document.getElementById("nav-logo")?.addEventListener("click", {
-        currentPage = "recipes"
         window.history.pushState(null, "", window.location.pathname)
+        resolveRoute()
         renderPage()
         updateActiveNavItems()
         window.scrollTo(0.0, 0.0)
     })
-}
-
-private fun setupRecipeCardHandlers() {
-    document.querySelectorAll(".recipe-card").asList().forEach { card ->
-        card.addEventListener("click", { e ->
-            e.preventDefault()
-            val slug = card.getAttribute("data-slug") ?: return@addEventListener
-            navigateToRecipe(slug)
-        })
-    }
-}
-
-private fun navigateToPage(page: String) {
-    if (page == currentPage) return
-    
-    currentPage = page
-    window.history.pushState(null, "", "#$page")
-    renderPage()
-    updateActiveNavItems()
-    
-    // Scroll to top
-    window.scrollTo(0.0, 0.0)
-}
-
-private fun navigateToRecipe(slug: String) {
-    val recipe = recipesData?.find { it.metadata.slug == slug }
-    if (recipe != null) {
-        currentRecipe = recipe
-        currentPage = "recipe"
-        window.history.pushState(null, "", "#recipe-$slug")
-        renderPage()
-        window.scrollTo(0.0, 0.0)
-    }
 }
 
 private fun updateActiveNavItems() {
